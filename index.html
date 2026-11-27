@@ -1,0 +1,1964 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Vecteurs 3D — Mode Bac à Sable (TBI 4e)</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 via CDN fiable (jsDelivr avec repli unpkg) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+          onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #e0f2fe;
+      color: #0f172a;
+    }
+
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      background: radial-gradient(circle at 50% 45%, #f0f9ff 0%, #bae6fd 100%);
+    }
+
+    /* Curseurs (sliders) ergonomiques TBI */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 12px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #4f46e5;
+      border: 4px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(79, 70, 229, 0.45);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    /* Scrollbar discrète */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col lg:flex-row h-screen w-screen overflow-hidden">
+
+  <!-- ==================== ZONE GAUCHE : SCÈNE 3D (70%) ==================== -->
+  <main class="relative w-full lg:w-[70%] h-[58%] lg:h-full flex-shrink-0 overflow-hidden">
+    <div id="canvas-container"></div>
+
+    <!-- Fallback visuel si Three.js ne charge pas (hors ligne / CDN bloqué) -->
+    <div id="webgl-fallback" class="hidden absolute inset-0 z-50 bg-slate-900/95 text-white flex flex-col items-center justify-center p-8 text-center">
+      <div class="text-5xl mb-4">⚠️</div>
+      <h2 class="text-2xl font-extrabold mb-2">Moteur 3D indisponible</h2>
+      <p class="text-slate-300 max-w-md mb-6">
+        Le chargement de la bibliothèque graphique Three.js a été bloqué ou nécessite une connexion Internet active.
+      </p>
+      <button onclick="window.location.reload()" class="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 font-bold text-white shadow-lg">
+        Recharger la page
+      </button>
+    </div>
+
+    <!-- Barre supérieure flottante : Titre & Onglets -->
+    <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <!-- Badge Titre -->
+      <div class="pointer-events-auto flex items-center gap-3 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-lg border border-slate-200/90">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex flex-col items-center justify-center text-white font-extrabold shadow leading-none">
+          <svg class="w-5 h-2.5 -mb-0.5" viewBox="0 0 24 10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="2" y1="5" x2="21" y2="5"></line>
+            <polyline points="16 1 21 5 16 9"></polyline>
+          </svg>
+          <span class="text-base">u</span>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">Vecteurs 3D</h1>
+          <p class="text-xs font-bold text-amber-600">Mode Bac à Sable • 4e</p>
+        </div>
+      </div>
+
+      <!-- Navigation 3 Parties -->
+      <nav class="pointer-events-auto flex items-center gap-1.5 bg-white/95 backdrop-blur-md p-1.5 rounded-2xl shadow-lg border border-slate-200/90">
+        <button id="tab-btn-1" onclick="switchTab(1)" class="px-3 sm:px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all bg-blue-600 text-white shadow">
+          1. Notion de vecteur
+        </button>
+        <button id="tab-btn-2" onclick="switchTab(2)" class="px-3 sm:px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all text-slate-700 hover:bg-slate-100">
+          2. Opérations
+        </button>
+        <button id="tab-btn-3" onclick="switchTab(3)" class="px-3 sm:px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all text-slate-700 hover:bg-slate-100">
+          3. Repère &amp; Coordonnées
+        </button>
+      </nav>
+    </div>
+
+    <!-- Aide manipulation en haut à gauche -->
+    <div class="hidden xl:flex absolute top-20 left-3 z-20 items-center gap-3 bg-white/90 backdrop-blur-sm px-3.5 py-2 rounded-xl shadow border border-slate-200/80 text-xs font-semibold text-slate-700 pointer-events-none">
+      <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-blue-600 inline-block"></span> Glisser <strong>la sphère</strong> = Translater</span>
+      <span class="text-slate-300">|</span>
+      <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Glisser <strong>la pointe</strong> = Modifier</span>
+      <span class="text-slate-300">|</span>
+      <span>🖱️ Glisser plateau / Molette = Pivoter &amp; Zoomer</span>
+    </div>
+
+    <!-- Barre inférieure flottante : Contrôles Caméra & Aimant Grille -->
+    <div class="absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-white/95 backdrop-blur-md p-1.5 rounded-2xl shadow-lg border border-slate-200/90">
+        <button id="btn-cam-iso" onclick="setCameraPreset('iso')" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition active:scale-95">
+          <span>🧊</span> Vue 3D relief
+        </button>
+        <button id="btn-cam-top" onclick="setCameraPreset('top')" class="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-sky-200 transition active:scale-95">
+          <span>🧭</span> Vue 2D (dessus)
+        </button>
+        <button onclick="resetAll()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition active:scale-95">
+          <span>🔄</span> Réinitialiser
+        </button>
+      </div>
+
+      <div class="pointer-events-auto bg-white/95 backdrop-blur-md p-1.5 rounded-2xl shadow-lg border border-slate-200/90">
+        <button id="btn-snap" onclick="toggleSnap()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition active:scale-95">
+          <span>🧲</span> Aimantation grille (entiers) : OUI
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== ZONE DROITE : PANNEAU PÉDAGOGIQUE (30%) ==================== -->
+  <aside class="w-full lg:w-[30%] h-[42%] lg:h-full bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col justify-between shadow-2xl z-30">
+    
+    <!-- Zone défilante des contrôles -->
+    <div class="flex-1 overflow-y-auto custom-scroll p-4 sm:p-5 space-y-5">
+
+      <!-- ==================== ONGLET 1 : NOTION DE VECTEUR ==================== -->
+      <div id="panel-1" class="space-y-4">
+        <div class="border-b border-slate-100 pb-2.5">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Partie 1</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Notion de vecteur</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Le vecteur bleu modélise la translation de <strong>A</strong> vers <strong>B</strong>.</p>
+        </div>
+
+        <!-- Animation Translation -->
+        <div class="bg-gradient-to-r from-amber-50 to-orange-50 p-3.5 rounded-2xl border border-amber-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-amber-950 text-sm">⛵ Définition par translation</span>
+            <span class="text-xs font-extrabold bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-lg">A → B</span>
+          </div>
+          <button onclick="startBoatTranslation()" class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm sm:text-base shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition active:scale-95">
+            <span>▶</span> Animer le déplacement (A → B)
+          </button>
+        </div>
+
+        <!-- Les 3 caractéristiques -->
+        <div class="space-y-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Les 3 caractéristiques du vecteur</h3>
+
+          <button id="chk-p1-dir" onclick="toggleP1Option('dir')" class="w-full p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-left font-bold text-sm flex items-center justify-between transition">
+            <span class="flex items-center gap-2"><span>📏</span> Direction (droite support)</span>
+            <span class="badge px-2 py-0.5 rounded-md text-xs font-extrabold bg-slate-200 text-slate-600">OFF</span>
+          </button>
+
+          <button id="chk-p1-sens" onclick="toggleP1Option('sens')" class="w-full p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-left font-bold text-sm flex items-center justify-between transition">
+            <span class="flex items-center gap-2"><span>➡️</span> Sens (de A vers B)</span>
+            <span class="badge px-2 py-0.5 rounded-md text-xs font-extrabold bg-slate-200 text-slate-600">OFF</span>
+          </button>
+
+          <button id="chk-p1-norme" onclick="toggleP1Option('norme')" class="w-full p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-left font-bold text-sm flex items-center justify-between transition">
+            <span class="flex items-center gap-2"><span>📐</span> Norme / Longueur</span>
+            <span class="badge px-2 py-0.5 rounded-md text-xs font-extrabold bg-slate-200 text-slate-600">OFF</span>
+          </button>
+
+          <div id="p1-carac-readout" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs sm:text-sm text-blue-950 space-y-1 font-medium">
+            <div id="readout-dir" class="hidden">• <strong>Direction :</strong> pente <span id="val-p1-angle" class="font-mono font-bold">0°</span></div>
+            <div id="readout-sens" class="hidden">• <strong>Sens :</strong> de l'origine <strong>A</strong> vers <strong>B</strong></div>
+            <div id="readout-norme" class="hidden">• <strong>Norme :</strong> AB = <span id="val-p1-norme" class="font-mono font-extrabold text-blue-700">4.47</span> unités</div>
+          </div>
+        </div>
+
+        <!-- Comparaison interactive avec un second vecteur v -->
+        <div class="space-y-2.5 pt-1 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Comparer avec un 2e vecteur (orange)</h3>
+            <button id="chk-p1-compare" onclick="toggleP1Option('compare')" class="px-2.5 py-1 rounded-lg font-extrabold text-xs bg-slate-200 text-slate-700 transition">
+              Afficher v
+            </button>
+          </div>
+
+          <div id="p1-compare-box" class="hidden space-y-2.5">
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="setP1Preset('equal')" class="py-2 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-bold text-xs transition active:scale-95">
+                Égal à u
+              </button>
+              <button onclick="setP1Preset('opp')" class="py-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-900 font-bold text-xs transition active:scale-95">
+                Opposé (−u)
+              </button>
+              <button onclick="setP1Preset('colin05')" class="py-2 px-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 font-bold text-xs transition active:scale-95">
+                Colinéaire (0,5u)
+              </button>
+              <button onclick="setP1Preset('colin15')" class="py-2 px-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 font-bold text-xs transition active:scale-95">
+                Colinéaire (1,5u)
+              </button>
+              <button onclick="setP1Preset('colin2')" class="py-2 px-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 font-bold text-xs transition active:scale-95">
+                Colinéaire (2u)
+              </button>
+              <button onclick="setP1Preset('colinNeg')" class="py-2 px-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 font-bold text-xs transition active:scale-95">
+                Colinéaire (−2u)
+              </button>
+              <button onclick="setP1Preset('random')" class="col-span-2 py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-xs transition active:scale-95">
+                Quelconque (libre)
+              </button>
+            </div>
+
+            <!-- Diagnostic en direct -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs">
+              <div class="font-extrabold text-slate-700 uppercase tracking-wide mb-1">Diagnostic en direct :</div>
+              <div class="flex justify-between">
+                <span>Même direction ?</span>
+                <span id="diag-dir" class="font-extrabold text-emerald-600">OUI</span>
+              </div>
+              <div class="flex justify-between">
+                <span>Même sens ?</span>
+                <span id="diag-sens" class="font-extrabold text-emerald-600">OUI</span>
+              </div>
+              <div class="flex justify-between">
+                <span>Même norme ?</span>
+                <span id="diag-norme" class="font-extrabold text-emerald-600">OUI</span>
+              </div>
+              <div id="diag-conclusion" class="mt-1.5 pt-1.5 border-t border-slate-200 font-extrabold text-center text-blue-700">
+                Les deux vecteurs sont ÉGAUX
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== ONGLET 2 : OPÉRATIONS ==================== -->
+      <div id="panel-2" class="hidden space-y-4">
+        <div class="border-b border-slate-100 pb-2.5">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-orange-600">Partie 2</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Opérations sur les vecteurs</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Manipulez le vecteur <strong class="text-blue-600">bleu (u)</strong> et le vecteur <strong class="text-orange-600">orange (v)</strong>.</p>
+        </div>
+
+        <!-- Addition -->
+        <div class="space-y-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Addition : somme de deux vecteurs</h3>
+
+          <button id="op-btn-chasles" onclick="setP2Operation('chasles')" class="w-full p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-emerald-50 text-left transition">
+            <div class="flex items-center justify-between font-extrabold text-sm text-slate-900">
+              <span>🔗 Relation de Chasles (bout à bout)</span>
+              <span class="badge px-2 py-0.5 rounded-md text-xs bg-slate-200 text-slate-600">OFF</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Translate le 2e vecteur à l'extrémité du 1er et trace la somme (vert).</p>
+          </button>
+
+          <button id="op-btn-parallelo" onclick="setP2Operation('parallelo')" class="w-full p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-emerald-50 text-left transition">
+            <div class="flex items-center justify-between font-extrabold text-sm text-slate-900">
+              <span>💠 Règle du parallélogramme</span>
+              <span class="badge px-2 py-0.5 rounded-md text-xs bg-slate-200 text-slate-600">OFF</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Même origine + construction des côtés parallèles et diagonale somme.</p>
+          </button>
+        </div>
+
+        <!-- Soustraction -->
+        <div class="space-y-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Soustraction</h3>
+
+          <button id="op-btn-sub" onclick="setP2Operation('sub')" class="w-full p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-purple-50 text-left transition">
+            <div class="flex items-center justify-between font-extrabold text-sm text-slate-900">
+              <span>➖ Soustraction : u − v = u + (−v)</span>
+              <span class="badge px-2 py-0.5 rounded-md text-xs bg-slate-200 text-slate-600">OFF</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Affiche −v en pointillés puis la résultante en violet.</p>
+          </button>
+        </div>
+
+        <!-- Multiplication par un réel -->
+        <div class="bg-indigo-50/90 border border-indigo-200 p-3.5 rounded-2xl space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-950">✖️ Multiplication par un réel k</h3>
+            <button id="op-btn-mult" onclick="setP2Operation('mult')" class="px-3 py-1 rounded-xl font-extrabold text-xs bg-indigo-600 text-white shadow transition active:scale-95">
+              Activer
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-indigo-900">Coefficient k :</span>
+            <span id="p2-k-label" class="font-mono font-extrabold text-base text-indigo-700 bg-white px-2.5 py-0.5 rounded-lg border border-indigo-200">k = 2</span>
+          </div>
+
+          <input type="range" id="p2-k-range" min="-3" max="3" step="0.5" value="2" oninput="changeP2K(this.value)">
+
+          <div class="grid grid-cols-7 gap-1">
+            <button onclick="quickP2K(-2)" class="py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 font-mono font-bold text-xs text-indigo-950">−2</button>
+            <button onclick="quickP2K(-1)" class="py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 font-mono font-bold text-xs text-indigo-950">−1</button>
+            <button onclick="quickP2K(-0.5)" class="py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 font-mono font-bold text-xs text-indigo-950">−0.5</button>
+            <button onclick="quickP2K(0)" class="py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 font-mono font-bold text-xs text-indigo-950">0</button>
+            <button onclick="quickP2K(0.5)" class="py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 font-mono font-bold text-xs text-indigo-950">0.5</button>
+            <button onclick="quickP2K(2)" class="py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 font-mono font-bold text-xs text-indigo-950">2</button>
+            <button onclick="quickP2K(3)" class="py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 font-mono font-bold text-xs text-indigo-950">3</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== ONGLET 3 : REPÈRE & COORDONNÉES ==================== -->
+      <div id="panel-3" class="hidden space-y-4">
+        <div class="border-b border-slate-100 pb-2.5">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Partie 3</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Repère &amp; Coordonnées</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Repère orthonormé <strong>(O, i, j)</strong> gradué de −8 à +8.</p>
+        </div>
+
+        <!-- Coordonnées des points A et B -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-2.5 text-center">
+            <div class="text-xs font-extrabold uppercase text-slate-500">Origine A</div>
+            <div id="p3-coord-a" class="font-mono font-extrabold text-base sm:text-lg text-slate-900 mt-0.5">(1 ; 2)</div>
+          </div>
+          <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-2.5 text-center">
+            <div class="text-xs font-extrabold uppercase text-slate-500">Extrémité B</div>
+            <div id="p3-coord-b" class="font-mono font-extrabold text-base sm:text-lg text-slate-900 mt-0.5">(5 ; 4)</div>
+          </div>
+        </div>
+
+        <!-- Calcul en direct des composantes et de la norme -->
+        <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-4 rounded-2xl shadow-md space-y-1.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-blue-200">Composantes du vecteur AB</div>
+          <div class="font-mono text-xs sm:text-sm bg-white/15 px-2.5 py-1.5 rounded-lg">
+            ( x<sub>B</sub> − x<sub>A</sub> ; y<sub>B</sub> − y<sub>A</sub> )
+          </div>
+          <div id="p3-formula-step" class="font-mono text-sm font-bold pt-0.5">
+            = ( 5 − 1 ; 4 − 2 )
+          </div>
+          <div id="p3-formula-result" class="font-mono text-lg sm:text-xl font-extrabold text-amber-300 pt-1 border-t border-white/20">
+            = ( 4 ; 2 )
+          </div>
+          <div id="p3-norme-result" class="font-mono text-xs sm:text-sm font-bold text-sky-100 pt-1 border-t border-white/15">
+            ‖AB‖ = √(4² + 2²) = √20 ≈ 4.47
+          </div>
+        </div>
+
+        <!-- Boutons visuels Partie 3 -->
+        <div class="space-y-2">
+          <button id="chk-p3-decomp" onclick="toggleP3Option('decomp')" class="w-full p-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-left font-bold text-sm flex items-center justify-between transition">
+            <span class="flex items-center gap-2"><span>📐</span> Décomposition orthogonale (Δx, Δy)</span>
+            <span class="badge px-2 py-0.5 rounded-md text-xs font-extrabold bg-slate-200 text-slate-600">OFF</span>
+          </button>
+
+          <button id="chk-p3-origin" onclick="toggleP3Option('origin')" class="w-full p-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-left font-bold text-sm flex items-center justify-between transition">
+            <span class="flex items-center gap-2"><span>🎯</span> Représentant à l'origine O(0;0)</span>
+            <span class="badge px-2 py-0.5 rounded-md text-xs font-extrabold bg-slate-200 text-slate-600">OFF</span>
+          </button>
+
+          <button id="chk-p3-basis" onclick="toggleP3Option('basis')" class="w-full p-3.5 rounded-xl border-2 border-blue-500 bg-blue-50/70 text-left font-bold text-sm flex items-center justify-between transition">
+            <span class="flex items-center gap-2"><span>🧭</span> Vecteurs de base (i, j)</span>
+            <span class="badge px-2 py-0.5 rounded-md text-xs font-extrabold bg-blue-600 text-white">ON</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Signature discrète en pied de panneau -->
+    <footer class="px-5 py-2.5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between">
+      <span class="text-[11px] font-semibold text-slate-400">TBI • Géométrie 4e</span>
+      <span class="text-xs font-medium text-slate-400 tracking-wide">Réalisé par Mme Ghayati L.</span>
+    </footer>
+  </aside>
+
+  <script>
+    // =========================================================================
+    // ENCAPSULATION COMPLÈTE DE L'APPLICATION 3D VECTEURS
+    // =========================================================================
+    (function () {
+      "use strict";
+
+      // Vérification immédiate de Three.js
+      if (typeof THREE === "undefined") {
+        document.getElementById("webgl-fallback").classList.remove("hidden");
+        return;
+      }
+
+      const container = document.getElementById("canvas-container");
+
+      // -----------------------------------------------------------------------
+      // 1. ÉTAT PÉDAGOGIQUE & DONNÉES DES VECTEURS
+      // -----------------------------------------------------------------------
+      const state = {
+        activeTab: 1,
+        snapToGrid: true,
+        viewMode: "iso", // 'iso' (Vue 3D relief) | 'top' (Vue 2D verrouillée à plat)
+
+        // Vecteur principal u = AB
+        u: { ax: 1, ay: 2, bx: 5, by: 4 },
+
+        // Second vecteur v (utilisé en Partie 1 comparaison & Partie 2 opérations)
+        v: { ax: -3, ay: -1, bx: -1, by: 3 },
+
+        // Options Partie 1
+        p1: {
+          dir: false,
+          sens: false,
+          norme: false,
+          compare: false,
+          boatAnimating: false,
+          boatT: 0
+        },
+
+        // Options Partie 2
+        p2: {
+          op: "none", // 'none' | 'chasles' | 'parallelo' | 'sub' | 'mult'
+          k: 2,
+          chaslesT: 1
+        },
+
+        // Options Partie 3
+        p3: {
+          decomp: false,
+          origin: false,
+          basis: true
+        }
+      };
+
+      // -----------------------------------------------------------------------
+      // 2. INITIALISATION SCÈNE, CAMÉRA, RENDU & ÉCLAIRAGE
+      // -----------------------------------------------------------------------
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xe0f2fe);
+      scene.fog = new THREE.FogExp2(0xe0f2fe, 0.014);
+
+      const camera = new THREE.PerspectiveCamera(
+        42,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        150
+      );
+
+      // Paramètres de caméra orbitale personnalisée (sans dépendance externe)
+      const camSpherical = {
+        theta: 0.25,     // rotation horizontale
+        phi: 0.68,       // inclinaison plongeante 3/4
+        radius: 23,
+        target: new THREE.Vector3(0, 0, 0.5)
+      };
+
+      function updateCameraFromSpherical() {
+        const sinPhi = Math.sin(camSpherical.phi);
+        const cosPhi = Math.cos(camSpherical.phi);
+        const sinTheta = Math.sin(camSpherical.theta);
+        const cosTheta = Math.cos(camSpherical.theta);
+
+        camera.position.x = camSpherical.target.x + camSpherical.radius * sinPhi * sinTheta;
+        camera.position.y = camSpherical.target.y + camSpherical.radius * cosPhi;
+        camera.position.z = camSpherical.target.z + camSpherical.radius * sinPhi * cosTheta;
+        camera.lookAt(camSpherical.target);
+      }
+      updateCameraFromSpherical();
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Éclairage lumineux et doux
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0xbae6fd, 0.85);
+      hemiLight.position.set(0, 25, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.75);
+      dirLight.position.set(12, 22, 14);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 60;
+      const dShadow = 14;
+      dirLight.shadow.camera.left = -dShadow;
+      dirLight.shadow.camera.right = dShadow;
+      dirLight.shadow.camera.top = dShadow;
+      dirLight.shadow.camera.bottom = -dShadow;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      // Conversion coordonnées mathématiques (x, y) <-> coordonnées 3D Three.js (X, Y_hauteur, Z)
+      // Note : En plan mathématique standard, +x va à droite (+X) et +y va vers le haut de l'écran (-Z)
+      function mathToWorld(mx, my, elevation) {
+        return new THREE.Vector3(mx, elevation || 0, -my);
+      }
+
+      function worldToMath(wx, wz) {
+        return { x: wx, y: -wz };
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. DÉCOR DU PLATEAU DE JEU / CARTE MARINE EN RELIEF
+      // -----------------------------------------------------------------------
+      const boardGroup = new THREE.Group();
+      scene.add(boardGroup);
+
+      // Socle bois / sable clair avec bordure arrondie visuelle
+      const baseGeo = new THREE.BoxGeometry(20.6, 0.6, 20.6);
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        roughness: 0.65,
+        metalness: 0.05
+      });
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+      baseMesh.position.y = -0.35;
+      baseMesh.receiveShadow = true;
+      boardGroup.add(baseMesh);
+
+      // Surface principale parchemin / carte marine lumineuse (-9 à +9)
+      const topGeo = new THREE.BoxGeometry(19.2, 0.12, 19.2);
+      const topMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.5,
+        metalness: 0.02
+      });
+      const topMesh = new THREE.Mesh(topGeo, topMat);
+      topMesh.position.y = -0.06;
+      topMesh.receiveShadow = true;
+      boardGroup.add(topMesh);
+
+      // Plan invisible pour le raycasting précis lors du glisser-déposer
+      const raycastPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(40, 40),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      raycastPlane.rotation.x = -Math.PI / 2;
+      raycastPlane.position.y = 0.25;
+      scene.add(raycastPlane);
+
+      // Grille entière de -8 à +8
+      const gridGroup = new THREE.Group();
+      boardGroup.add(gridGroup);
+
+      const lineMatMinor = new THREE.LineBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.75 });
+      const lineMatMajor = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.9 });
+
+      for (let i = -8; i <= 8; i++) {
+        const mat = (i % 5 === 0) ? lineMatMajor : lineMatMinor;
+        // Lignes verticales (x = i)
+        const geoV = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(i, 0.01, -8),
+          new THREE.Vector3(i, 0.01, 8)
+        ]);
+        gridGroup.add(new THREE.Line(geoV, mat));
+
+        // Lignes horizontales (y = i => z = -i)
+        const geoH = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-8, 0.01, -i),
+          new THREE.Vector3(8, 0.01, -i)
+        ]);
+        gridGroup.add(new THREE.Line(geoH, mat));
+      }
+
+      // Petits repères décoratifs aux coins de la carte
+      const cornerCoords = [[-8.8, -8.8], [8.8, -8.8], [-8.8, 8.8], [8.8, 8.8]];
+      const studGeo = new THREE.CylinderGeometry(0.22, 0.26, 0.16, 16);
+      const studMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.4 });
+      cornerCoords.forEach(([cx, cz]) => {
+        const stud = new THREE.Mesh(studGeo, studMat);
+        stud.position.set(cx, 0.06, cz);
+        stud.castShadow = true;
+        boardGroup.add(stud);
+      });
+
+      // -----------------------------------------------------------------------
+      // 4. RENDU HAUTE DÉFINITION DES ÉTIQUETTES (AVEC FLÈCHE VECTORIELLE NETTE)
+      // -----------------------------------------------------------------------
+      // Dessine une vraie flèche vectorielle au-dessus du texte (sans caractère \u20d7)
+      function createVectorLabelSprite(options) {
+        const {
+          text,
+          hasArrow = false,
+          subText = "",
+          borderColor = "#2563eb",
+          textColor = "#0f172a",
+          bgColor = "rgba(255, 255, 255, 0.96)",
+          scaleFactor = 1.0
+        } = options;
+
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+
+        const dpr = 3; // Haute définition pour TBI
+        const fontMain = "800 34px Inter, Arial, sans-serif";
+        const fontSub = "700 24px 'JetBrains Mono', monospace";
+
+        ctx.font = fontMain;
+        const mainWidth = ctx.measureText(text).width;
+        let subWidth = 0;
+        if (subText) {
+          ctx.font = fontSub;
+          subWidth = ctx.measureText(subText).width + 10;
+        }
+
+        const padX = 22;
+        const padTop = hasArrow ? 26 : 14;
+        const padBottom = 14;
+        const contentW = Math.max(mainWidth + subWidth, 26);
+        const boxW = contentW + padX * 2;
+        const boxH = 38 + padTop + padBottom;
+
+        canvas.width = Math.ceil(boxW * dpr);
+        canvas.height = Math.ceil(boxH * dpr);
+        ctx.scale(dpr, dpr);
+
+        // Fond pilule arrondie avec ombre
+        const r = 16;
+        ctx.save();
+        ctx.shadowColor = "rgba(15, 23, 42, 0.18)";
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+
+        ctx.beginPath();
+        ctx.moveTo(r, 2);
+        ctx.lineTo(boxW - r, 2);
+        ctx.quadraticCurveTo(boxW - 2, 2, boxW - 2, r);
+        ctx.lineTo(boxW - 2, boxH - r);
+        ctx.quadraticCurveTo(boxW - 2, boxH - 2, boxW - r, boxH - 2);
+        ctx.lineTo(r, boxH - 2);
+        ctx.quadraticCurveTo(2, boxH - 2, 2, boxH - r);
+        ctx.lineTo(2, r);
+        ctx.quadraticCurveTo(2, 2, r, 2);
+        ctx.closePath();
+
+        ctx.fillStyle = bgColor;
+        ctx.fill();
+        ctx.restore();
+
+        // Bordure colorée
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = borderColor;
+        ctx.stroke();
+
+        // Texte principal
+        const startX = (boxW - (mainWidth + subWidth)) / 2;
+        const baselineY = padTop + 30;
+
+        ctx.font = fontMain;
+        ctx.fillStyle = textColor;
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(text, startX, baselineY);
+
+        // Tracé géométrique de la flèche vectorielle au-dessus du nom du vecteur
+        if (hasArrow) {
+          const arrowStartX = startX - 2;
+          const arrowEndX = startX + mainWidth + 4;
+          const arrowY = padTop - 6;
+
+          ctx.strokeStyle = textColor;
+          ctx.fillStyle = textColor;
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          ctx.beginPath();
+          ctx.moveTo(arrowStartX, arrowY);
+          ctx.lineTo(arrowEndX, arrowY);
+          ctx.stroke();
+
+          // Pointe de flèche
+          ctx.beginPath();
+          ctx.moveTo(arrowEndX + 2, arrowY);
+          ctx.lineTo(arrowEndX - 7, arrowY - 4.5);
+          ctx.lineTo(arrowEndX - 5, arrowY);
+          ctx.lineTo(arrowEndX - 7, arrowY + 4.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Texte secondaire éventuel (ex: coordonnées)
+        if (subText) {
+          ctx.font = fontSub;
+          ctx.fillStyle = "#334155";
+          ctx.fillText(subText, startX + mainWidth + 8, baselineY);
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthTest: false
+        });
+
+        const sprite = new THREE.Sprite(material);
+        const worldScale = 0.0145 * scaleFactor;
+        sprite.scale.set(boxW * worldScale, boxH * worldScale, 1);
+        sprite.renderOrder = 999;
+        return sprite;
+      }
+
+      // Étiquettes graduations discrètes
+      function createTickLabel(numStr) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 96;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d");
+        ctx.font = "700 28px 'JetBrains Mono', monospace";
+        ctx.fillStyle = "#475569";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(numStr, 48, 32);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sp = new THREE.Sprite(mat);
+        sp.scale.set(0.75, 0.5, 1);
+        sp.renderOrder = 50;
+        return sp;
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. REPÈRE ORTHONORMÉ (O, i, j) & AXES (PARTIE 3)
+      // -----------------------------------------------------------------------
+      const axesGroup = new THREE.Group();
+      axesGroup.visible = false;
+      scene.add(axesGroup);
+
+      // Axe X (rouge corail) et Axe Y (vert émeraude)
+      const axisMatX = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 });
+      const axisMatY = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.4 });
+
+      const axisXMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 16.8, 12), axisMatX);
+      axisXMesh.rotation.z = Math.PI / 2;
+      axisXMesh.position.set(0, 0.05, 0);
+      axesGroup.add(axisXMesh);
+
+      const coneX = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 16), axisMatX);
+      coneX.rotation.z = -Math.PI / 2;
+      coneX.position.set(8.55, 0.05, 0);
+      axesGroup.add(coneX);
+
+      const axisYMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 16.8, 12), axisMatY);
+      axisYMesh.rotation.x = Math.PI / 2;
+      axisYMesh.position.set(0, 0.05, 0);
+      axesGroup.add(axisYMesh);
+
+      const coneY = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 16), axisMatY);
+      coneY.rotation.x = -Math.PI / 2;
+      coneY.position.set(0, 0.05, -8.55);
+      axesGroup.add(coneY);
+
+      // Graduations numériques -8 à +8 (sauf 0)
+      for (let g = -8; g <= 8; g++) {
+        if (g === 0) continue;
+        const lblX = createTickLabel(String(g));
+        lblX.position.set(g, 0.15, 0.48);
+        axesGroup.add(lblX);
+
+        const lblY = createTickLabel(String(g));
+        lblY.position.set(-0.52, 0.15, -g);
+        axesGroup.add(lblY);
+      }
+
+      // Étiquette Origine O placée proprement en (-0.55, -0.55)
+      const labelO = createVectorLabelSprite({
+        text: "O",
+        hasArrow: false,
+        borderColor: "#475569",
+        textColor: "#0f172a",
+        scaleFactor: 0.85
+      });
+      labelO.position.set(-0.62, 0.35, 0.62);
+      axesGroup.add(labelO);
+
+      // Vecteurs unitaires i et j en relief + étiquettes dégagées de part et d'autre des axes
+      const basisGroup = new THREE.Group();
+      axesGroup.add(basisGroup);
+
+      function buildBasisArrow(colorHex, isX) {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3 });
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.72, 16), mat);
+        const head = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.32, 16), mat);
+        if (isX) {
+          shaft.rotation.z = -Math.PI / 2;
+          shaft.position.set(0.36, 0.12, 0);
+          head.rotation.z = -Math.PI / 2;
+          head.position.set(0.84, 0.12, 0);
+        } else {
+          shaft.rotation.x = -Math.PI / 2;
+          shaft.position.set(0, 0.12, -0.36);
+          head.rotation.x = -Math.PI / 2;
+          head.position.set(0, 0.12, -0.84);
+        }
+        g.add(shaft, head);
+        return g;
+      }
+
+      basisGroup.add(buildBasisArrow(0xe11d48, true));
+      basisGroup.add(buildBasisArrow(0x059669, false));
+
+      // Étiquette i placée sous l'axe x en (0.55, -0.65)
+      const labelI = createVectorLabelSprite({
+        text: "i",
+        hasArrow: true,
+        borderColor: "#e11d48",
+        textColor: "#be123c",
+        scaleFactor: 0.88
+      });
+      labelI.position.set(0.58, 0.42, 0.72);
+      basisGroup.add(labelI);
+
+      // Étiquette j placée à gauche de l'axe y en (-0.65, 0.55)
+      const labelJ = createVectorLabelSprite({
+        text: "j",
+        hasArrow: true,
+        borderColor: "#059669",
+        textColor: "#047857",
+        scaleFactor: 0.88
+      });
+      labelJ.position.set(-0.72, 0.42, -0.58);
+      basisGroup.add(labelJ);
+
+      // -----------------------------------------------------------------------
+      // 6. FABRIQUE DE VECTEURS 3D MANIPULABLES & AUXILIAIRES
+      // -----------------------------------------------------------------------
+      const draggableHandles = []; // Meshes raycastables pour le drag
+
+      function createVector3DObject(config) {
+        const {
+          id,
+          colorHex,
+          hoverColorHex,
+          interactive = true,
+          dashed = false,
+          elevation = 0.28,
+          radiusScale = 1.0
+        } = config;
+
+        const group = new THREE.Group();
+        scene.add(group);
+
+        const mainMat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          roughness: 0.32,
+          metalness: 0.12,
+          transparent: dashed,
+          opacity: dashed ? 0.65 : 1.0
+        });
+
+        // Sphère d'origine (poignée de translation)
+        const originGeo = new THREE.SphereGeometry(0.26 * radiusScale, 24, 24);
+        const originMesh = new THREE.Mesh(originGeo, mainMat.clone());
+        originMesh.position.y = elevation;
+        originMesh.castShadow = true;
+        group.add(originMesh);
+
+        // Halo lumineux au survol de l'origine
+        const haloMat = new THREE.MeshBasicMaterial({
+          color: hoverColorHex || 0xfbbf24,
+          transparent: true,
+          opacity: 0.45
+        });
+        const originHalo = new THREE.Mesh(new THREE.SphereGeometry(0.42 * radiusScale, 20, 20), haloMat);
+        originHalo.visible = false;
+        originMesh.add(originHalo);
+
+        // Tige cylindrique du vecteur
+        const shaftGeo = new THREE.CylinderGeometry(0.11 * radiusScale, 0.11 * radiusScale, 1, 20);
+        // Aligner le cylindre le long de +Z pour faciliter lookAt
+        shaftGeo.rotateX(Math.PI / 2);
+        const shaftMesh = new THREE.Mesh(shaftGeo, mainMat);
+        shaftMesh.position.y = elevation;
+        shaftMesh.castShadow = true;
+        group.add(shaftMesh);
+
+        // Pointe conique (poignée de modification des composantes)
+        const headLength = 0.56 * radiusScale;
+        const headGeo = new THREE.ConeGeometry(0.27 * radiusScale, headLength, 24);
+        headGeo.rotateX(Math.PI / 2);
+        const headMesh = new THREE.Mesh(headGeo, mainMat.clone());
+        headMesh.position.y = elevation;
+        headMesh.castShadow = true;
+        group.add(headMesh);
+
+        const headHalo = new THREE.Mesh(new THREE.SphereGeometry(0.44 * radiusScale, 20, 20), haloMat.clone());
+        headHalo.visible = false;
+        headMesh.add(headHalo);
+
+        if (interactive) {
+          originMesh.userData = { vecId: id, handleType: "origin", halo: originHalo };
+          headMesh.userData = { vecId: id, handleType: "tip", halo: headHalo };
+          draggableHandles.push(originMesh, headMesh);
+        }
+
+        return {
+          id,
+          group,
+          originMesh,
+          shaftMesh,
+          headMesh,
+          originHalo,
+          headHalo,
+          elevation,
+          headLength
+        };
+      }
+
+      // Positionne et oriente un objet vecteur 3D entre (ax, ay) et (bx, by)
+      function updateVector3DGeometry(vecObj, ax, ay, bx, by) {
+        const start = mathToWorld(ax, ay, vecObj.elevation);
+        const end = mathToWorld(bx, by, vecObj.elevation);
+        const diff = new THREE.Vector3().subVectors(end, start);
+        const len = diff.length();
+
+        vecObj.originMesh.position.copy(start);
+
+        if (len < 0.08) {
+          // Vecteur nul : masquer tige et pointe
+          vecObj.shaftMesh.visible = false;
+          vecObj.headMesh.visible = false;
+          vecObj.headMesh.position.copy(start);
+          return;
+        }
+
+        vecObj.shaftMesh.visible = true;
+        vecObj.headMesh.visible = true;
+
+        const dir = diff.clone().normalize();
+        const actualHeadLen = Math.min(vecObj.headLength, len * 0.55);
+        const shaftLen = Math.max(0.01, len - actualHeadLen);
+
+        // Positionner et orienter la tige
+        const shaftCenter = start.clone().addScaledVector(dir, shaftLen / 2);
+        vecObj.shaftMesh.position.copy(shaftCenter);
+        vecObj.shaftMesh.scale.set(1, 1, shaftLen);
+        vecObj.shaftMesh.lookAt(end);
+
+        // Positionner et orienter la pointe
+        const headCenter = end.clone().addScaledVector(dir, -actualHeadLen / 2);
+        vecObj.headMesh.position.copy(headCenter);
+        vecObj.headMesh.scale.set(1, 1, actualHeadLen / vecObj.headLength);
+        vecObj.headMesh.lookAt(end.clone().add(dir));
+      }
+
+      // Création des vecteurs principaux
+      const vecU = createVector3DObject({
+        id: "u",
+        colorHex: 0x2563eb, // Bleu vif
+        hoverColorHex: 0x60a5fa,
+        interactive: true,
+        elevation: 0.30
+      });
+
+      const vecV = createVector3DObject({
+        id: "v",
+        colorHex: 0xf97316, // Orange corail
+        hoverColorHex: 0xfdba74,
+        interactive: true,
+        elevation: 0.30
+      });
+
+      // Vecteur résultant (opérations Partie 2 & représentant origine Partie 3)
+      const vecResult = createVector3DObject({
+        id: "res",
+        colorHex: 0x10b981, // Vert émeraude
+        interactive: false,
+        elevation: 0.34,
+        radiusScale: 1.05
+      });
+      vecResult.group.visible = false;
+
+      // Vecteur fantôme auxiliaire (ex: -v dans soustraction, ou v translaté)
+      const vecAux = createVector3DObject({
+        id: "aux",
+        colorHex: 0x8b5cf6,
+        interactive: false,
+        dashed: true,
+        elevation: 0.26,
+        radiusScale: 0.9
+      });
+      vecAux.group.visible = false;
+
+      // -----------------------------------------------------------------------
+      // 7. ÉLÉMENTS AUXILIAIRES 3D (VOILIER, POINTILLÉS, IMPULSION)
+      // -----------------------------------------------------------------------
+      function createDashedSegment(colorHex) {
+        const geo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, 0, 1)
+        ]);
+        const mat = new THREE.LineDashedMaterial({
+          color: colorHex,
+          dashSize: 0.28,
+          gapSize: 0.16,
+          transparent: true,
+          opacity: 0.85
+        });
+        const line = new THREE.Line(geo, mat);
+        line.visible = false;
+        scene.add(line);
+        return line;
+      }
+
+      function updateDashedSegment(lineObj, pStart, pEnd) {
+        const posAttr = lineObj.geometry.attributes.position;
+        posAttr.setXYZ(0, pStart.x, pStart.y, pStart.z);
+        posAttr.setXYZ(1, pEnd.x, pEnd.y, pEnd.z);
+        posAttr.needsUpdate = true;
+        lineObj.computeLineDistances();
+      }
+
+      const dirSupportLine = createDashedSegment(0x2563eb);
+      const paraLine1 = createDashedSegment(0xf97316);
+      const paraLine2 = createDashedSegment(0x2563eb);
+      const decompLineX = createDashedSegment(0xe11d48);
+      const decompLineY = createDashedSegment(0x059669);
+      const boatTrailLine = createDashedSegment(0xf59e0b);
+
+      // Sphère d'impulsion animée pour montrer le sens de A vers B
+      const sensePulseMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      sensePulseMesh.visible = false;
+      scene.add(sensePulseMesh);
+
+      // Voilier 3D miniature pour illustrer la translation de A vers B
+      const boatGroup = new THREE.Group();
+      const hullMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.16, 0.72),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 })
+      );
+      hullMesh.position.y = 0.08;
+      const mastMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, 0.65, 10),
+        new THREE.MeshStandardMaterial({ color: 0x78350f })
+      );
+      mastMesh.position.y = 0.42;
+      const sailGeo = new THREE.ConeGeometry(0.28, 0.52, 3);
+      const sailMesh = new THREE.Mesh(
+        sailGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+      );
+      sailMesh.position.set(0, 0.45, 0.04);
+      boatGroup.add(hullMesh, mastMesh, sailMesh);
+      boatGroup.visible = false;
+      scene.add(boatGroup);
+
+      // -----------------------------------------------------------------------
+      // 8. GESTIONNAIRE D'ÉTIQUETTES DYNAMIQUES SANS CHEVAUCHEMENT
+      // -----------------------------------------------------------------------
+      const labels = {
+        uName: createVectorLabelSprite({ text: "u", hasArrow: true }),
+        vName: createVectorLabelSprite({ text: "v", hasArrow: true }),
+        resName: createVectorLabelSprite({ text: "u+v", hasArrow: true }),
+        pointA: createVectorLabelSprite({ text: "A", hasArrow: false }),
+        pointB: createVectorLabelSprite({ text: "B", hasArrow: false }),
+        normeVal: createVectorLabelSprite({ text: "AB", hasArrow: false }),
+        dxLabel: createVectorLabelSprite({ text: "Δx", hasArrow: false }),
+        dyLabel: createVectorLabelSprite({ text: "Δy", hasArrow: false })
+      };
+      const labelSignatures = {};
+
+      Object.values(labels).forEach((sp) => {
+        sp.visible = false;
+        scene.add(sp);
+      });
+
+      function setSpriteContent(key, options) {
+        const sig = JSON.stringify(options);
+        if (labelSignatures[key] === sig) return;
+        labelSignatures[key] = sig;
+
+        const oldSprite = labels[key];
+        const wasVisible = oldSprite.visible;
+        const oldPos = oldSprite.position.clone();
+        scene.remove(oldSprite);
+        if (oldSprite.material && oldSprite.material.map) oldSprite.material.map.dispose();
+        if (oldSprite.material) oldSprite.material.dispose();
+
+        const newSprite = createVectorLabelSprite(options);
+        newSprite.visible = wasVisible;
+        newSprite.position.copy(oldPos);
+        scene.add(newSprite);
+        labels[key] = newSprite;
+      }
+
+      function placeVectorLabels(ax, ay, bx, by, nameSprite, startSprite, endSprite, flipSide) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const len = Math.hypot(dx, dy);
+        const ux = len > 0.01 ? dx / len : 1;
+        const uy = len > 0.01 ? dy / len : 0;
+
+        // Normale perpendiculaire pour décaler le nom du vecteur
+        const side = flipSide ? -1 : 1;
+        const nx = -uy * side;
+        const ny = ux * side;
+        const perpOffset = len < 2.2 ? 0.88 : 0.68;
+
+        if (nameSprite) {
+          const midX = (ax + bx) / 2 + nx * perpOffset;
+          const midY = (ay + by) / 2 + ny * perpOffset;
+          nameSprite.position.copy(mathToWorld(midX, midY, 0.72));
+        }
+
+        if (startSprite) {
+          startSprite.position.copy(mathToWorld(ax - ux * 0.72, ay - uy * 0.72, 0.68));
+        }
+
+        if (endSprite) {
+          endSprite.position.copy(mathToWorld(bx + ux * 0.78, by + uy * 0.78, 0.68));
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. NETTOYAGE AUXILIAIRE & SYNCHRONISATION GLOBALE DE LA SCÈNE
+      // -----------------------------------------------------------------------
+      function clearAuxiliaryElements(resetModes = false) {
+        // Arrêt immédiat et masquage des éléments temporaires (voilier, pointillés, etc.)
+        state.p1.boatAnimating = false;
+        state.p1.boatT = 0;
+        boatGroup.visible = false;
+        boatTrailLine.visible = false;
+
+        vecAux.group.visible = false;
+        vecResult.group.visible = false;
+        paraLine1.visible = false;
+        paraLine2.visible = false;
+        decompLineX.visible = false;
+        decompLineY.visible = false;
+        dirSupportLine.visible = false;
+        sensePulseMesh.visible = false;
+
+        if (resetModes) {
+          state.p1.dir = false;
+          state.p1.sens = false;
+          state.p1.norme = false;
+          ["dir", "sens", "norme"].forEach((opt) => {
+            setButtonActiveStyle(document.getElementById("chk-p1-" + opt), false);
+          });
+
+          state.p2.op = "none";
+          ["chasles", "parallelo", "sub"].forEach((name) => {
+            setButtonActiveStyle(document.getElementById("op-btn-" + name), false);
+          });
+          const multBtn = document.getElementById("op-btn-mult");
+          if (multBtn) {
+            multBtn.textContent = "Activer";
+            multBtn.className = "px-3 py-1 rounded-xl font-extrabold text-xs bg-indigo-600 text-white shadow transition";
+          }
+
+          state.p3.decomp = false;
+          state.p3.origin = false;
+          ["decomp", "origin"].forEach((opt) => {
+            setButtonActiveStyle(document.getElementById("chk-p3-" + opt), false);
+          });
+        }
+      }
+
+      function syncScene() {
+        const u = state.u;
+        const v = state.v;
+        const udx = u.bx - u.ax;
+        const udy = u.by - u.ay;
+        const vdx = v.bx - v.ax;
+        const vdy = v.by - v.ay;
+
+        // Masquer systématiquement par défaut tous les éléments conditionnels
+        vecV.group.visible = false;
+        vecResult.group.visible = false;
+        vecAux.group.visible = false;
+        labels.vName.visible = false;
+        labels.resName.visible = false;
+        labels.pointA.visible = false;
+        labels.pointB.visible = false;
+        labels.normeVal.visible = false;
+        labels.dxLabel.visible = false;
+        labels.dyLabel.visible = false;
+        dirSupportLine.visible = false;
+        sensePulseMesh.visible = false;
+        paraLine1.visible = false;
+        paraLine2.visible = false;
+        decompLineX.visible = false;
+        decompLineY.visible = false;
+        axesGroup.visible = (state.activeTab === 3);
+        basisGroup.visible = (state.activeTab === 3 && state.p3.basis);
+
+        // Mise à jour vecteur u principal
+        updateVector3DGeometry(vecU, u.ax, u.ay, u.bx, u.by);
+
+        // --- ONGLET 1 : NOTION DE VECTEUR ---
+        if (state.activeTab === 1) {
+          setSpriteContent("uName", { text: "AB", hasArrow: true, borderColor: "#2563eb", textColor: "#1d4ed8" });
+          labels.uName.visible = true;
+          labels.pointA.visible = true;
+          labels.pointB.visible = true;
+          setSpriteContent("pointA", { text: "A", hasArrow: false, borderColor: "#1e40af", textColor: "#1e3a8a", scaleFactor: 0.92 });
+          setSpriteContent("pointB", { text: "B", hasArrow: false, borderColor: "#1e40af", textColor: "#1e3a8a", scaleFactor: 0.92 });
+
+          placeVectorLabels(u.ax, u.ay, u.bx, u.by, labels.uName, labels.pointA, labels.pointB, false);
+
+          const normeU = Math.hypot(udx, udy);
+          const angleDeg = (Math.atan2(udy, udx) * 180 / Math.PI).toFixed(1);
+
+          // Mise à jour valeurs numériques panneau
+          const readoutBox = document.getElementById("p1-carac-readout");
+          readoutBox.classList.toggle("hidden", !(state.p1.dir || state.p1.sens || state.p1.norme));
+          document.getElementById("readout-dir").classList.toggle("hidden", !state.p1.dir);
+          document.getElementById("readout-sens").classList.toggle("hidden", !state.p1.sens);
+          document.getElementById("readout-norme").classList.toggle("hidden", !state.p1.norme);
+          document.getElementById("val-p1-angle").textContent = angleDeg + "°";
+          document.getElementById("val-p1-norme").textContent = normeU.toFixed(2);
+
+          // Direction (droite support étendue)
+          if (state.p1.dir && normeU > 0.05) {
+            const ux = udx / normeU;
+            const uy = udy / normeU;
+            const pStart = mathToWorld(u.ax - ux * 12, u.ay - uy * 12, 0.12);
+            const pEnd = mathToWorld(u.bx + ux * 12, u.by + uy * 12, 0.12);
+            updateDashedSegment(dirSupportLine, pStart, pEnd);
+            dirSupportLine.visible = true;
+          }
+
+          // Sens (impulsion lumineuse animée dans render loop)
+          if (state.p1.sens && normeU > 0.05) {
+            sensePulseMesh.visible = true;
+          }
+
+          // Norme (étiquette longueur)
+          if (state.p1.norme) {
+            setSpriteContent("normeVal", {
+              text: "AB = " + normeU.toFixed(2),
+              hasArrow: false,
+              borderColor: "#0284c7",
+              textColor: "#0369a1",
+              scaleFactor: 0.88
+            });
+            const nx = normeU > 0.01 ? udy / normeU : 0;
+            const ny = normeU > 0.01 ? -udx / normeU : -1;
+            labels.normeVal.position.copy(
+              mathToWorld((u.ax + u.bx) / 2 + nx * 0.78, (u.ay + u.by) / 2 + ny * 0.78, 0.75)
+            );
+            labels.normeVal.visible = true;
+          }
+
+          // Comparaison avec vecteur v
+          if (state.p1.compare) {
+            vecV.group.visible = true;
+            updateVector3DGeometry(vecV, v.ax, v.ay, v.bx, v.by);
+            setSpriteContent("vName", { text: "v", hasArrow: true, borderColor: "#f97316", textColor: "#c2410c" });
+            labels.vName.visible = true;
+            placeVectorLabels(v.ax, v.ay, v.bx, v.by, labels.vName, null, null, true);
+
+            // Diagnostic géométrique
+            const normeV = Math.hypot(vdx, vdy);
+            const cross = Math.abs(udx * vdy - udy * vdx);
+            const dot = udx * vdx + udy * vdy;
+
+            const sameDir = (normeU < 0.05 || normeV < 0.05) ? true : (cross < 0.08);
+            const sameSens = sameDir && (dot > 0.05);
+            const sameNorme = Math.abs(normeU - normeV) < 0.08;
+
+            const diagDirEl = document.getElementById("diag-dir");
+            const diagSensEl = document.getElementById("diag-sens");
+            const diagNormeEl = document.getElementById("diag-norme");
+            const diagConcEl = document.getElementById("diag-conclusion");
+
+            diagDirEl.textContent = sameDir ? "OUI" : "NON";
+            diagDirEl.className = sameDir ? "font-extrabold text-emerald-600" : "font-extrabold text-rose-600";
+
+            diagSensEl.textContent = sameSens ? "OUI" : "NON";
+            diagSensEl.className = sameSens ? "font-extrabold text-emerald-600" : "font-extrabold text-rose-600";
+
+            diagNormeEl.textContent = sameNorme ? "OUI" : "NON";
+            diagNormeEl.className = sameNorme ? "font-extrabold text-emerald-600" : "font-extrabold text-rose-600";
+
+            if (sameDir && sameSens && sameNorme) {
+              diagConcEl.textContent = "Vecteurs ÉGAUX (v = AB)";
+              diagConcEl.className = "mt-1.5 pt-1.5 border-t border-slate-200 font-extrabold text-center text-emerald-700";
+            } else if (sameDir && !sameSens && sameNorme && normeU > 0.05) {
+              diagConcEl.textContent = "Vecteurs OPPOSÉS (v = −AB)";
+              diagConcEl.className = "mt-1.5 pt-1.5 border-t border-slate-200 font-extrabold text-center text-rose-700";
+            } else if (sameDir) {
+              diagConcEl.textContent = "Vecteurs COLINÉAIRES (même direction)";
+              diagConcEl.className = "mt-1.5 pt-1.5 border-t border-slate-200 font-extrabold text-center text-purple-700";
+            } else {
+              diagConcEl.textContent = "Vecteurs QUELCONQUES (directions différentes)";
+              diagConcEl.className = "mt-1.5 pt-1.5 border-t border-slate-200 font-extrabold text-center text-slate-600";
+            }
+          }
+        }
+
+        // --- ONGLET 2 : OPÉRATIONS ---
+        if (state.activeTab === 2) {
+          setSpriteContent("uName", { text: "u", hasArrow: true, borderColor: "#2563eb", textColor: "#1d4ed8" });
+          labels.uName.visible = true;
+          placeVectorLabels(u.ax, u.ay, u.bx, u.by, labels.uName, null, null, false);
+
+          const op = state.p2.op;
+          if (op !== "mult") {
+            vecV.group.visible = true;
+            updateVector3DGeometry(vecV, v.ax, v.ay, v.bx, v.by);
+            setSpriteContent("vName", { text: "v", hasArrow: true, borderColor: "#f97316", textColor: "#c2410c" });
+            labels.vName.visible = true;
+            placeVectorLabels(v.ax, v.ay, v.bx, v.by, labels.vName, null, null, true);
+          }
+
+          if (op === "chasles") {
+            // Translater v au bout de u (point B)
+            const t = state.p2.chaslesT;
+            const startX = v.ax + (u.bx - v.ax) * t;
+            const startY = v.ay + (u.by - v.ay) * t;
+            vecAux.group.visible = true;
+            vecAux.originMesh.material.color.setHex(0xf97316);
+            vecAux.shaftMesh.material.color.setHex(0xf97316);
+            vecAux.headMesh.material.color.setHex(0xf97316);
+            updateVector3DGeometry(vecAux, startX, startY, startX + vdx, startY + vdy);
+
+            // Résultante u + v de A vers B + v
+            const rx = u.bx + vdx;
+            const ry = u.by + vdy;
+            vecResult.group.visible = true;
+            vecResult.originMesh.material.color.setHex(0x10b981);
+            vecResult.shaftMesh.material.color.setHex(0x10b981);
+            vecResult.headMesh.material.color.setHex(0x10b981);
+            updateVector3DGeometry(vecResult, u.ax, u.ay, rx, ry);
+
+            setSpriteContent("resName", { text: "u + v", hasArrow: true, borderColor: "#059669", textColor: "#047857" });
+            labels.resName.visible = true;
+            placeVectorLabels(u.ax, u.ay, rx, ry, labels.resName, null, null, true);
+          } else if (op === "parallelo") {
+            // Représentant de v à l'origine de u (A)
+            vecAux.group.visible = true;
+            vecAux.originMesh.material.color.setHex(0xf97316);
+            vecAux.shaftMesh.material.color.setHex(0xf97316);
+            vecAux.headMesh.material.color.setHex(0xf97316);
+            updateVector3DGeometry(vecAux, u.ax, u.ay, u.ax + vdx, u.ay + vdy);
+
+            const cornerV = mathToWorld(u.ax + vdx, u.ay + vdy, 0.25);
+            const cornerU = mathToWorld(u.bx, u.by, 0.25);
+            const cornerSum = mathToWorld(u.bx + vdx, u.by + vdy, 0.25);
+
+            updateDashedSegment(paraLine1, cornerU, cornerSum);
+            updateDashedSegment(paraLine2, cornerV, cornerSum);
+            paraLine1.visible = true;
+            paraLine2.visible = true;
+
+            vecResult.group.visible = true;
+            vecResult.originMesh.material.color.setHex(0x10b981);
+            vecResult.shaftMesh.material.color.setHex(0x10b981);
+            vecResult.headMesh.material.color.setHex(0x10b981);
+            updateVector3DGeometry(vecResult, u.ax, u.ay, u.bx + vdx, u.by + vdy);
+
+            setSpriteContent("resName", { text: "u + v", hasArrow: true, borderColor: "#059669", textColor: "#047857" });
+            labels.resName.visible = true;
+            placeVectorLabels(u.ax, u.ay, u.bx + vdx, u.by + vdy, labels.resName, null, null, true);
+          } else if (op === "sub") {
+            // Afficher -v au bout de u
+            vecAux.group.visible = true;
+            vecAux.originMesh.material.color.setHex(0xe11d48);
+            vecAux.shaftMesh.material.color.setHex(0xe11d48);
+            vecAux.headMesh.material.color.setHex(0xe11d48);
+            updateVector3DGeometry(vecAux, u.bx, u.by, u.bx - vdx, u.by - vdy);
+
+            const rx = u.bx - vdx;
+            const ry = u.by - vdy;
+            vecResult.group.visible = true;
+            vecResult.originMesh.material.color.setHex(0x7c3aed);
+            vecResult.shaftMesh.material.color.setHex(0x7c3aed);
+            vecResult.headMesh.material.color.setHex(0x7c3aed);
+            updateVector3DGeometry(vecResult, u.ax, u.ay, rx, ry);
+
+            setSpriteContent("resName", { text: "u - v", hasArrow: true, borderColor: "#7c3aed", textColor: "#6d28d9" });
+            labels.resName.visible = true;
+            placeVectorLabels(u.ax, u.ay, rx, ry, labels.resName, null, null, true);
+          } else if (op === "mult") {
+            const k = state.p2.k;
+            // Placer k*u juste décalé de 1 unité perpendiculaire pour bien comparer avec u
+            const len = Math.hypot(udx, udy);
+            const nx = len > 0.01 ? udy / len : 0;
+            const ny = len > 0.01 ? -udx / len : -1;
+            const ox = u.ax + nx * 1.2;
+            const oy = u.ay + ny * 1.2;
+            const ex = ox + udx * k;
+            const ey = oy + udy * k;
+
+            vecResult.group.visible = true;
+            vecResult.originMesh.material.color.setHex(0x4f46e5);
+            vecResult.shaftMesh.material.color.setHex(0x4f46e5);
+            vecResult.headMesh.material.color.setHex(0x4f46e5);
+            updateVector3DGeometry(vecResult, ox, oy, ex, ey);
+
+            setSpriteContent("resName", { text: k + "·u", hasArrow: true, borderColor: "#4f46e5", textColor: "#4338ca" });
+            labels.resName.visible = true;
+            placeVectorLabels(ox, oy, ex, ey, labels.resName, null, null, true);
+          }
+        }
+
+        // --- ONGLET 3 : REPÈRE & COORDONNÉES ---
+        if (state.activeTab === 3) {
+          const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+          const signedFmt = (n) => (n >= 0 ? "+" + fmt(n) : fmt(n));
+          const sqSum = udx * udx + udy * udy;
+          const normeU = Math.sqrt(sqSum);
+
+          document.getElementById("p3-coord-a").textContent = `(${fmt(u.ax)} ; ${fmt(u.ay)})`;
+          document.getElementById("p3-coord-b").textContent = `(${fmt(u.bx)} ; ${fmt(u.by)})`;
+          document.getElementById("p3-formula-step").textContent = `= ( ${fmt(u.bx)} − ${fmt(u.ax)} ; ${fmt(u.by)} − ${fmt(u.ay)} )`;
+          document.getElementById("p3-formula-result").textContent = `= ( ${fmt(udx)} ; ${fmt(udy)} )`;
+          document.getElementById("p3-norme-result").textContent =
+            `‖AB‖ = √((${fmt(udx)})² + (${fmt(udy)})²) = √${fmt(sqSum)} ≈ ${normeU.toFixed(2)}`;
+
+          setSpriteContent("uName", {
+            text: "AB",
+            hasArrow: true,
+            subText: `(${fmt(udx)};${fmt(udy)})`,
+            borderColor: "#2563eb",
+            textColor: "#1d4ed8",
+            scaleFactor: 0.92
+          });
+          labels.uName.visible = true;
+
+          setSpriteContent("pointA", {
+            text: `A(${fmt(u.ax)};${fmt(u.ay)})`,
+            hasArrow: false,
+            borderColor: "#1e40af",
+            textColor: "#1e3a8a",
+            scaleFactor: 0.85
+          });
+          labels.pointA.visible = true;
+
+          setSpriteContent("pointB", {
+            text: `B(${fmt(u.bx)};${fmt(u.by)})`,
+            hasArrow: false,
+            borderColor: "#1e40af",
+            textColor: "#1e3a8a",
+            scaleFactor: 0.85
+          });
+          labels.pointB.visible = true;
+
+          placeVectorLabels(u.ax, u.ay, u.bx, u.by, labels.uName, labels.pointA, labels.pointB, false);
+
+          // Décomposition orthogonale (triangle rectangle Δx, Δy)
+          if (state.p3.decomp) {
+            const pA = mathToWorld(u.ax, u.ay, 0.16);
+            const pCorner = mathToWorld(u.bx, u.ay, 0.16);
+            const pB = mathToWorld(u.bx, u.by, 0.16);
+
+            updateDashedSegment(decompLineX, pA, pCorner);
+            updateDashedSegment(decompLineY, pCorner, pB);
+            decompLineX.visible = true;
+            decompLineY.visible = true;
+
+            if (Math.abs(udx) > 0.2) {
+              setSpriteContent("dxLabel", {
+                text: "Δx = " + signedFmt(udx),
+                hasArrow: false,
+                borderColor: "#e11d48",
+                textColor: "#be123c",
+                scaleFactor: 0.82
+              });
+              const offY = udy >= 0 ? -0.55 : 0.55;
+              labels.dxLabel.position.copy(mathToWorld((u.ax + u.bx) / 2, u.ay + offY, 0.55));
+              labels.dxLabel.visible = true;
+            }
+
+            if (Math.abs(udy) > 0.2) {
+              setSpriteContent("dyLabel", {
+                text: "Δy = " + signedFmt(udy),
+                hasArrow: false,
+                borderColor: "#059669",
+                textColor: "#047857",
+                scaleFactor: 0.82
+              });
+              const offX = udx >= 0 ? 0.78 : -0.78;
+              labels.dyLabel.position.copy(mathToWorld(u.bx + offX, (u.ay + u.by) / 2, 0.55));
+              labels.dyLabel.visible = true;
+            }
+          }
+
+          // Représentant à l'origine O(0;0)
+          if (state.p3.origin) {
+            vecResult.group.visible = true;
+            vecResult.originMesh.material.color.setHex(0x0ea5e9);
+            vecResult.shaftMesh.material.color.setHex(0x0ea5e9);
+            vecResult.headMesh.material.color.setHex(0x0ea5e9);
+            updateVector3DGeometry(vecResult, 0, 0, udx, udy);
+
+            setSpriteContent("resName", {
+              text: `M(${fmt(udx)};${fmt(udy)})`,
+              hasArrow: false,
+              borderColor: "#0284c7",
+              textColor: "#0369a1",
+              scaleFactor: 0.86
+            });
+            labels.resName.visible = true;
+            const len = Math.hypot(udx, udy);
+            const ux = len > 0.01 ? udx / len : 1;
+            const uy = len > 0.01 ? udy / len : 0;
+            labels.resName.position.copy(mathToWorld(udx + ux * 0.82, udy + uy * 0.82, 0.75));
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. INTERACTIONS POINTER EVENTS : GLISSER-DÉPOSER & CAMÉRA ORBITALE
+      // -----------------------------------------------------------------------
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      let activeDrag = null; // { vecId, handleType, offsetX, offsetY }
+      let hoveredHandle = null;
+      let isOrbiting = false;
+      let lastPointer = { x: 0, y: 0 };
+
+      function updatePointerNDC(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      function getBoardIntersection() {
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hit = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.28), hit)) {
+          return worldToMath(hit.x, hit.z);
+        }
+        return null;
+      }
+
+      function clampCoord(val) {
+        return Math.max(-8, Math.min(8, val));
+      }
+
+      function snapVal(val) {
+        return state.snapToGrid ? Math.round(val) : Math.round(val * 2) / 2;
+      }
+
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        updatePointerNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        // Filtrer uniquement les poignées visibles
+        const visibleHandles = draggableHandles.filter((h) => h.parent && h.parent.visible);
+        const hits = raycaster.intersectObjects(visibleHandles, false);
+
+        if (hits.length > 0 && e.button === 0) {
+          const hitMesh = hits[0].object;
+          const { vecId, handleType } = hitMesh.userData;
+          const boardPt = getBoardIntersection();
+          if (boardPt) {
+            // Dès qu'on saisit un vecteur, nettoyer toute construction/animation temporaire
+            clearAuxiliaryElements(true);
+            syncScene();
+
+            const targetVec = state[vecId];
+            const refX = handleType === "origin" ? targetVec.ax : targetVec.bx;
+            const refY = handleType === "origin" ? targetVec.ay : targetVec.by;
+            activeDrag = {
+              vecId,
+              handleType,
+              grabOffsetX: refX - boardPt.x,
+              grabOffsetY: refY - boardPt.y
+            };
+            renderer.domElement.setPointerCapture(e.pointerId);
+            renderer.domElement.style.cursor = "grabbing";
+            return;
+          }
+        }
+
+        // Rotation caméra orbitale UNIQUEMENT en mode Vue 3D relief (verrouillée en Vue 2D)
+        if (state.viewMode === "iso") {
+          isOrbiting = true;
+          lastPointer = { x: e.clientX, y: e.clientY };
+          renderer.domElement.setPointerCapture(e.pointerId);
+        }
+      });
+
+      function endPointerAction(e) {
+        activeDrag = null;
+        isOrbiting = false;
+        renderer.domElement.style.cursor = hoveredHandle ? "grab" : "default";
+        try {
+          renderer.domElement.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+
+      renderer.domElement.addEventListener("pointerup", endPointerAction);
+      renderer.domElement.addEventListener("pointercancel", endPointerAction);
+
+      // Zoom à la molette
+      renderer.domElement.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        camSpherical.radius = Math.max(10, Math.min(38, camSpherical.radius + e.deltaY * 0.015));
+        updateCameraFromSpherical();
+      }, { passive: false });
+
+      // Déplacement souris / tactile (drag vecteur, rotation 3D ou survol poignées)
+      renderer.domElement.addEventListener("pointermove", (e) => {
+        if (activeDrag) {
+          updatePointerNDC(e.clientX, e.clientY);
+          const boardPt = getBoardIntersection();
+          if (!boardPt) return;
+
+          const targetVec = state[activeDrag.vecId];
+          const newX = clampCoord(snapVal(boardPt.x + activeDrag.grabOffsetX));
+          const newY = clampCoord(snapVal(boardPt.y + activeDrag.grabOffsetY));
+
+          if (activeDrag.handleType === "origin") {
+            const dx = targetVec.bx - targetVec.ax;
+            const dy = targetVec.by - targetVec.ay;
+            const clampedAx = Math.max(-8, Math.min(8, Math.max(-8 - dx, Math.min(8 - dx, newX))));
+            const clampedAy = Math.max(-8, Math.min(8, Math.max(-8 - dy, Math.min(8 - dy, newY))));
+            targetVec.ax = clampedAx;
+            targetVec.ay = clampedAy;
+            targetVec.bx = clampedAx + dx;
+            targetVec.by = clampedAy + dy;
+          } else {
+            targetVec.bx = newX;
+            targetVec.by = newY;
+          }
+          syncScene();
+          return;
+        }
+
+        if (isOrbiting && state.viewMode === "iso") {
+          const deltaX = e.clientX - lastPointer.x;
+          const deltaY = e.clientY - lastPointer.y;
+          lastPointer = { x: e.clientX, y: e.clientY };
+
+          camSpherical.theta -= deltaX * 0.0065;
+          camSpherical.phi = Math.max(0.08, Math.min(1.38, camSpherical.phi - deltaY * 0.0065));
+          updateCameraFromSpherical();
+          return;
+        }
+
+        // Détection de survol des poignées pour afficher le halo lumineux
+        updatePointerNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const visibleHandles = draggableHandles.filter((h) => h.parent && h.parent.visible);
+        const hits = raycaster.intersectObjects(visibleHandles, false);
+
+        if (hoveredHandle && hoveredHandle.userData.halo) {
+          hoveredHandle.userData.halo.visible = false;
+        }
+        hoveredHandle = null;
+
+        if (hits.length > 0) {
+          hoveredHandle = hits[0].object;
+          if (hoveredHandle.userData.halo) {
+            hoveredHandle.userData.halo.visible = true;
+          }
+          renderer.domElement.style.cursor = "grab";
+        } else {
+          renderer.domElement.style.cursor = state.viewMode === "iso" ? "move" : "default";
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // 11. FONCTIONS EXPOSÉES POUR L'INTERFACE UTILISATEUR (TBI)
+      // -----------------------------------------------------------------------
+      function setButtonActiveStyle(btnEl, isActive, colorClass) {
+        if (!btnEl) return;
+        const badge = btnEl.querySelector(".badge");
+        const activeBorder = colorClass || "border-blue-500";
+        const activeBg = activeBorder === "border-purple-500"
+          ? "bg-purple-50/70"
+          : activeBorder === "border-emerald-500"
+            ? "bg-emerald-50/70"
+            : "bg-blue-50/70";
+        const badgeBg = activeBorder === "border-purple-500"
+          ? "bg-purple-600"
+          : activeBorder === "border-emerald-500"
+            ? "bg-emerald-600"
+            : "bg-blue-600";
+
+        if (isActive) {
+          btnEl.classList.remove("border-slate-200", "bg-slate-50");
+          btnEl.classList.add(activeBorder, activeBg);
+          if (badge) {
+            badge.textContent = "ON";
+            badge.className = "badge px-2 py-0.5 rounded-md text-xs font-extrabold text-white " + badgeBg;
+          }
+        } else {
+          btnEl.classList.add("border-slate-200", "bg-slate-50");
+          btnEl.classList.remove("border-blue-500", "bg-blue-50/70", "border-emerald-500", "bg-emerald-50/70", "border-purple-500", "bg-purple-50/70");
+          if (badge) {
+            badge.textContent = "OFF";
+            badge.className = "badge px-2 py-0.5 rounded-md text-xs font-extrabold bg-slate-200 text-slate-600";
+          }
+        }
+      }
+
+      window.switchTab = function (tabIndex) {
+        clearAuxiliaryElements(true);
+        state.activeTab = tabIndex;
+        [1, 2, 3].forEach((idx) => {
+          const tabBtn = document.getElementById("tab-btn-" + idx);
+          const panel = document.getElementById("panel-" + idx);
+          if (idx === tabIndex) {
+            tabBtn.className = "px-3 sm:px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all bg-blue-600 text-white shadow";
+            panel.classList.remove("hidden");
+          } else {
+            tabBtn.className = "px-3 sm:px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all text-slate-700 hover:bg-slate-100";
+            panel.classList.add("hidden");
+          }
+        });
+        syncScene();
+      };
+
+      window.setCameraPreset = function (preset) {
+        state.viewMode = preset;
+        isOrbiting = false;
+        const btnIso = document.getElementById("btn-cam-iso");
+        const btnTop = document.getElementById("btn-cam-top");
+
+        if (preset === "top") {
+          camSpherical.theta = 0;
+          camSpherical.phi = 0.001;
+          camSpherical.radius = 23.5;
+          camSpherical.target.set(0, 0, 0);
+
+          btnTop.className = "px-3 py-2 rounded-xl bg-sky-600 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition active:scale-95";
+          btnIso.className = "px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-indigo-200 transition active:scale-95";
+        } else {
+          camSpherical.theta = 0.25;
+          camSpherical.phi = 0.68;
+          camSpherical.radius = 23;
+          camSpherical.target.set(0, 0, 0.5);
+
+          btnIso.className = "px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition active:scale-95";
+          btnTop.className = "px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-sky-200 transition active:scale-95";
+        }
+        updateCameraFromSpherical();
+      };
+
+      window.resetAll = function () {
+        clearAuxiliaryElements(true);
+        state.u = { ax: 1, ay: 2, bx: 5, by: 4 };
+        state.v = { ax: -3, ay: -1, bx: -1, by: 3 };
+        window.setCameraPreset("iso");
+        syncScene();
+      };
+
+      window.toggleSnap = function () {
+        state.snapToGrid = !state.snapToGrid;
+        const btn = document.getElementById("btn-snap");
+        if (state.snapToGrid) {
+          btn.className = "px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition active:scale-95";
+          btn.innerHTML = "<span>🧲</span> Aimantation grille (entiers) : OUI";
+        } else {
+          btn.className = "px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition active:scale-95";
+          btn.innerHTML = "<span>🧲</span> Aimantation grille (entiers) : NON";
+        }
+      };
+
+      // --- Actions Partie 1 ---
+      window.startBoatTranslation = function () {
+        clearAuxiliaryElements(false);
+        state.p1.boatAnimating = true;
+        state.p1.boatT = 0;
+        boatGroup.visible = true;
+        boatTrailLine.visible = true;
+      };
+
+      window.toggleP1Option = function (opt) {
+        clearAuxiliaryElements(false);
+        state.p1[opt] = !state.p1[opt];
+        if (opt === "compare") {
+          const btn = document.getElementById("chk-p1-compare");
+          const box = document.getElementById("p1-compare-box");
+          if (state.p1.compare) {
+            btn.textContent = "Masquer v";
+            btn.className = "px-2.5 py-1 rounded-lg font-extrabold text-xs bg-orange-500 text-white shadow transition";
+            box.classList.remove("hidden");
+            window.setP1Preset("equal");
+          } else {
+            btn.textContent = "Afficher v";
+            btn.className = "px-2.5 py-1 rounded-lg font-extrabold text-xs bg-slate-200 text-slate-700 transition";
+            box.classList.add("hidden");
+          }
+        } else {
+          setButtonActiveStyle(document.getElementById("chk-p1-" + opt), state.p1[opt]);
+        }
+        syncScene();
+      };
+
+      window.setP1Preset = function (preset) {
+        clearAuxiliaryElements(false);
+        const udx = state.u.bx - state.u.ax;
+        const udy = state.u.by - state.u.ay;
+        // Origine dégagée pour v
+        const ox = -5;
+        const oy = -3;
+
+        if (preset === "equal") {
+          state.v = { ax: ox, ay: oy, bx: ox + udx, by: oy + udy };
+        } else if (preset === "opp") {
+          state.v = { ax: ox + udx, ay: oy + udy, bx: ox, by: oy };
+        } else if (preset === "colin05") {
+          state.v = { ax: ox, ay: oy, bx: ox + udx * 0.5, by: oy + udy * 0.5 };
+        } else if (preset === "colin15") {
+          state.v = { ax: -6, ay: -4, bx: -6 + udx * 1.5, by: -4 + udy * 1.5 };
+        } else if (preset === "colin2") {
+          state.v = { ax: -6, ay: -4, bx: -6 + udx * 2, by: -4 + udy * 2 };
+        } else if (preset === "colinNeg") {
+          state.v = { ax: 2, ay: -1, bx: 2 - udx * 2, by: -1 - udy * 2 };
+        } else {
+          state.v = { ax: -5, ay: 1, bx: -2, by: -3 };
+        }
+        syncScene();
+      };
+
+      // --- Actions Partie 2 ---
+      window.setP2Operation = function (opName) {
+        clearAuxiliaryElements(false);
+        state.p2.op = (state.p2.op === opName) ? "none" : opName;
+        if (state.p2.op === "chasles") {
+          state.p2.chaslesT = 0; // déclenche une animation fluide bout à bout
+        }
+
+        ["chasles", "parallelo", "sub"].forEach((name) => {
+          setButtonActiveStyle(
+            document.getElementById("op-btn-" + name),
+            state.p2.op === name,
+            name === "sub" ? "border-purple-500" : "border-emerald-500"
+          );
+        });
+
+        const multBtn = document.getElementById("op-btn-mult");
+        if (state.p2.op === "mult") {
+          multBtn.textContent = "Actif ✓";
+          multBtn.className = "px-3 py-1 rounded-xl font-extrabold text-xs bg-emerald-600 text-white shadow transition";
+        } else {
+          multBtn.textContent = "Activer";
+          multBtn.className = "px-3 py-1 rounded-xl font-extrabold text-xs bg-indigo-600 text-white shadow transition";
+        }
+        syncScene();
+      };
+
+      window.changeP2K = function (val) {
+        state.p2.k = parseFloat(val);
+        document.getElementById("p2-k-label").textContent = "k = " + state.p2.k;
+        if (state.p2.op !== "mult") {
+          window.setP2Operation("mult");
+        } else {
+          syncScene();
+        }
+      };
+
+      window.quickP2K = function (val) {
+        document.getElementById("p2-k-range").value = val;
+        window.changeP2K(val);
+      };
+
+      // --- Actions Partie 3 ---
+      window.toggleP3Option = function (opt) {
+        clearAuxiliaryElements(false);
+        state.p3[opt] = !state.p3[opt];
+        setButtonActiveStyle(document.getElementById("chk-p3-" + opt), state.p3[opt]);
+        syncScene();
+      };
+
+      // -----------------------------------------------------------------------
+      // 12. BOUCLE D'ANIMATION 60 FPS & REDIMENSIONNEMENT RESPONSIVE
+      // -----------------------------------------------------------------------
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        // Animation de translation du voilier (Partie 1)
+        if (state.p1.boatAnimating) {
+          state.p1.boatT += dt * 0.55;
+          if (state.p1.boatT >= 1) {
+            state.p1.boatT = 1;
+            state.p1.boatAnimating = false;
+          }
+          const t = state.p1.boatT;
+          const bx = state.u.ax + (state.u.bx - state.u.ax) * t;
+          const by = state.u.ay + (state.u.by - state.u.ay) * t;
+          const pos3D = mathToWorld(bx, by, 0.05);
+          boatGroup.position.copy(pos3D);
+
+          const angle = Math.atan2(-(state.u.by - state.u.ay), state.u.bx - state.u.ax);
+          boatGroup.rotation.y = -angle + Math.PI / 2;
+
+          updateDashedSegment(
+            boatTrailLine,
+            mathToWorld(state.u.ax, state.u.ay, 0.14),
+            mathToWorld(bx, by, 0.14)
+          );
+        }
+
+        // Animation de l'impulsion lumineuse du Sens (Partie 1)
+        if (sensePulseMesh.visible) {
+          const tPulse = (elapsed * 0.85) % 1;
+          const px = state.u.ax + (state.u.bx - state.u.ax) * tPulse;
+          const py = state.u.ay + (state.u.by - state.u.ay) * tPulse;
+          sensePulseMesh.position.copy(mathToWorld(px, py, 0.32));
+        }
+
+        // Animation fluide de glissement bout à bout pour Chasles (Partie 2)
+        if (state.activeTab === 2 && state.p2.op === "chasles" && state.p2.chaslesT < 1) {
+          state.p2.chaslesT = Math.min(1, state.p2.chaslesT + dt * 1.4);
+          syncScene();
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener("resize", () => {
+        if (!container.clientWidth || !container.clientHeight) return;
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      // Démarrage initial propre
+      syncScene();
+      animate();
+    })();
+  </script>
+</body>
+</html>
